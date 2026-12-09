@@ -58,8 +58,8 @@ class _Sandbox(unittest.TestCase):
 
 
 class UserDirectoryTests(_Sandbox):
-    def test_three_libraries_are_pose_face_cloth(self):
-        self.assertEqual(db.LIB_KEYS, ("pose", "face", "cloth"))
+    def test_libraries_are_pose_face_cloth_view(self):
+        self.assertEqual(db.LIB_KEYS, ("pose", "face", "cloth", "view"))
 
     def test_root_follows_the_env_override(self):
         self.assertEqual(db.root(), self.root)
@@ -243,16 +243,27 @@ class PickTests(_Sandbox):
         out = poses.QQGuliPosePicker().pick("乙|甲", "", "")
         self.assertEqual(tuple(out[0].shape), (2, 16, 16, 3))
 
-    def test_lane_order_is_pose_face_cloth(self):
+    def test_lane_order_is_pose_face_cloth_view(self):
         _write_png(db.img_dir("pose") / "p.png", colour=(255, 0, 0), size=(8, 8))
         _write_png(db.img_dir("face") / "f.png", colour=(0, 255, 0), size=(8, 8))
         _write_png(db.img_dir("cloth") / "c.png", colour=(0, 0, 255), size=(8, 8))
-        batch = poses.QQGuliPosePicker().pick("p", "f", "c")[0]
-        self.assertEqual(tuple(batch.shape), (3, 8, 8, 3))
-        reds = [float(batch[index, 0, 0, 0]) for index in range(3)]
+        _write_png(db.img_dir("view") / "v.png", colour=(255, 255, 0), size=(8, 8))
+        batch = poses.QQGuliPosePicker().pick("p", "f", "c", "v")[0]
+        self.assertEqual(tuple(batch.shape), (4, 8, 8, 3))
+        reds = [float(batch[index, 0, 0, 0]) for index in range(4)]
         self.assertAlmostEqual(reds[0], 1.0, places=2)
         self.assertAlmostEqual(reds[1], 0.0, places=2)
         self.assertAlmostEqual(reds[2], 0.0, places=2)
+        self.assertAlmostEqual(reds[3], 1.0, places=2)
+
+    def test_view_library_supports_multiple_angles(self):
+        _write_png(db.img_dir("view") / "角色A_front.png", colour=(255, 0, 0), size=(8, 8))
+        _write_png(db.img_dir("view") / "角色A_back.png", colour=(0, 0, 255), size=(8, 8))
+        items = db.scan("view")["items"]
+        self.assertEqual([i["label"] for i in items], ["角色A"])
+        self.assertEqual(set(items[0]["angles"]), {"front", "back"})
+        back = poses.QQGuliPosePicker().pick("", "", "", "角色A::背面")[0]
+        self.assertAlmostEqual(float(back[0, 0, 0, 2]), 1.0, places=2)
 
     def test_mismatched_sizes_are_scaled_to_the_first_image(self):
         _write_png(db.img_dir("pose") / "大.png", size=(40, 20))
@@ -305,7 +316,7 @@ class PickTests(_Sandbox):
         self.assertEqual(node.RETURN_TYPES, ("IMAGE",))
         self.assertEqual(node.RETURN_NAMES, ("参考图",))
         self.assertEqual(node.CATEGORY, "QQ/图库")
-        self.assertEqual(list(node.INPUT_TYPES()["required"]), ["姿态", "脸模", "服装"])
+        self.assertEqual(list(node.INPUT_TYPES()["required"]), ["姿态", "脸模", "服装", "人物视图"])
 
 
 class ImportTests(_Sandbox):

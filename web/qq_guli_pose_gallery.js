@@ -17,6 +17,7 @@ const LIBS = [
 	{ key: "pose", label: "姿态", widget: "姿态" },
 	{ key: "face", label: "脸模", widget: "脸模" },
 	{ key: "cloth", label: "服装", widget: "服装" },
+	{ key: "view", label: "人物视图", widget: "人物视图" },
 ];
 
 const CAT_ALL = "/"; // "/" = 全部，按子目录分组展示

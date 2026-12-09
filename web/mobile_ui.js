@@ -192,6 +192,7 @@ function guliParameters(graph, instances) {
         ["姿态", "pose"],
         ["脸模", "face"],
         ["服装", "cloth"],
+        ["人物视图", "view"],
     ];
     const push = (node, execId, suffix) => {
         for (const [label, lane] of LANES) {

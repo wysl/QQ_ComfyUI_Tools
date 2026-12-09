@@ -222,8 +222,8 @@ function thumbnailUrl(path, size) {
 // 参考图和普通图片进同一个序列，只是文件在用户目录里，用前缀区分：
 //   guli::<lib>::<URL 编码后的相对图片路径>
 const GULI_REF_PREFIX = "guli::";
-const GULI_REF_LIBS = ["pose", "face", "cloth"];
-const GULI_LIB_LABELS = { pose: "姿态", face: "脸模", cloth: "服装" };
+const GULI_REF_LIBS = ["pose", "face", "cloth", "view"];
+const GULI_LIB_LABELS = { pose: "姿态", face: "脸模", cloth: "服装", view: "人物视图" };
 
 function parseGuliRef(value) {
     const text = String(value || "");
