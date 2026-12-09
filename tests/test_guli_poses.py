@@ -141,6 +141,14 @@ class CategoryTests(_Sandbox):
             _write_png(db.img_dir("face") / cat / "x.png")
         self.assertEqual(db.scan("face")["cats"], sorted(["甲", "乙", "丙"]))
 
+    def test_nested_subdirectories_are_full_path_categories(self):
+        _write_png(db.img_dir("view") / "四视图" / "3D" / "a.png")
+        _write_png(db.img_dir("view") / "四视图" / "b.png")
+        data = db.scan("view")
+        self.assertEqual(data["cats"], ["四视图", "四视图/3D"])
+        labels = sorted(i["label"] for i in data["items"])
+        self.assertEqual(labels, ["四视图/3D/a", "四视图/b"])
+
     def test_pick_reads_from_a_subdirectory(self):
         _write_png(db.img_dir("cloth") / "外套" / "红色.png", colour=(255, 0, 0), size=(8, 8))
         batch = poses.QQGuliPosePicker().pick("", "", "外套/红色")
