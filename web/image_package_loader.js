@@ -404,16 +404,16 @@ function installStyles() {
 .qqpkg-linked{border:1px solid var(--success-color,#46c5b1);border-radius:5px;background:var(--comfy-input-bg,#223128);padding:4px 7px;color:var(--success-color,#7fc9a5)}
 .qqpkg-list{display:flex;flex-wrap:nowrap;justify-content:flex-start;align-content:start;gap:12px ${CARD_GAP}px;overflow:visible;box-sizing:border-box;max-height:${MAX_PANEL_HEIGHT - 82}px;min-height:52px;padding:14px ${LIST_INLINE_PADDING}px 29px}
 .qqpkg-list.is-scroll{overflow-x:auto;overflow-y:hidden;padding-left:${FAN_SPREAD}px;padding-right:${FAN_SPREAD}px}
-.qqpkg-card{position:relative;isolation:isolate;box-sizing:border-box;width:100px;flex:0 0 100px;border:1px solid var(--border-color,#444b50);border-radius:8px;background:var(--comfy-input-bg,#16191c);padding:4px;cursor:grab;transition:border-color .12s,opacity .12s}
+.qqpkg-card{position:relative;isolation:isolate;z-index:0;box-sizing:border-box;width:100px;flex:0 0 100px;border:1px solid var(--border-color,#444b50);border-radius:8px;background:var(--comfy-input-bg,#16191c);padding:4px;cursor:grab;transition:border-color .12s,opacity .12s}
 .qqpkg-card:hover{border-color:var(--p-primary-color,#85a8c4)}
 .qqpkg-card.is-dragging{opacity:.45}
 .qqpkg-card.is-error{border-color:var(--error-color,#9b4d4d)}
 .qqpkg-card[data-kind="archive"]{border-color:var(--success-color,#64806b)}
 .qqpkg-fan{position:absolute;inset:0;border:1px solid var(--border-color,#5d7862);border-radius:9px;background:linear-gradient(165deg,var(--comfy-menu-secondary-bg,#2c362e) 0%,var(--comfy-input-bg,#202823) 60%,var(--comfy-input-bg,#1a211c) 100%);box-shadow:0 1px 3px rgba(0,0,0,.4);overflow:hidden;transform-origin:50% 100%;pointer-events:none}
 .qqpkg-fan img{width:100%;height:100%;object-fit:cover;display:block}
-.qqpkg-fan-2{z-index:-1;transform:rotate(-6deg)}
-.qqpkg-fan-3{z-index:-2;transform:rotate(-11deg)}
-.qqpkg-card-preview{position:relative;aspect-ratio:3/4;border-radius:5px;background:var(--comfy-input-bg,#17171b);overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--content-fg,#888);font-weight:700}
+.qqpkg-fan-2{z-index:0;transform:rotate(-6deg)}
+.qqpkg-fan-3{z-index:0;transform:rotate(-11deg)}
+.qqpkg-card-preview{position:relative;z-index:1;aspect-ratio:3/4;border-radius:5px;background:var(--comfy-input-bg,#17171b);overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--content-fg,#888);font-weight:700}
 .qqpkg-card-preview img{width:100%;height:100%;object-fit:cover;display:block}
 .qqpkg-card-badge{position:absolute;top:8px;left:8px;border-radius:4px;background:var(--success-color,#2e7d4f);color:#fff;padding:1px 3px;font-size:9px;font-weight:700}
 .qqpkg-card-count{position:absolute;top:8px;right:8px;z-index:2;border-radius:4px;background:var(--comfy-menu-bg,#25252b);color:var(--fg-color,#eee);padding:1px 3px;font-size:9px;opacity:.92}
@@ -487,9 +487,22 @@ function fitNodeHeight(node) {
         minWidth: MIN_PANEL_WIDTH,
     }));
     node.__qqPackageWidget?.options && (node.__qqPackageWidget.options.getMinHeight = () => panelHeight);
-    const computed = typeof node.computeSize === "function" ? node.computeSize([width, node.size[1]]) : null;
-    const height = Math.max(MIN_PANEL_HEIGHT, Number(computed?.[1]) || panelHeight);
-    const computedWidth = Math.max(width, Number(computed?.[0]) || 0);
+    let height;
+    let computedWidth = width;
+    const vue = Boolean(globalThis.LiteGraph?.vueNodesMode);
+    const nodeEl = vue ? document.querySelector(`.lg-node[data-node-id="${node.id}"]`) : null;
+    const body = nodeEl?.querySelector('[data-testid^="node-body"]');
+    if (vue && body) {
+        // Vue 的 computeSize 会带上插槽/徽章等预留行高，直接量 DOM 内容才不留空白
+        const titleH = nodeEl.querySelector('[data-testid="node-title"]')?.clientHeight || 0;
+        let content = 0;
+        for (const child of body.children) content += child.offsetHeight || 0;
+        height = Math.max(MIN_PANEL_HEIGHT, content + titleH);
+    } else {
+        const computed = typeof node.computeSize === "function" ? node.computeSize([width, node.size[1]]) : null;
+        height = Math.max(MIN_PANEL_HEIGHT, Number(computed?.[1]) || panelHeight);
+        computedWidth = Math.max(width, Number(computed?.[0]) || 0);
+    }
     if (Math.abs(node.size[1] - height) > 1 || Math.abs(node.size[0] - computedWidth) > 1) {
         node.setSize([computedWidth, height]);
     }
@@ -556,6 +569,15 @@ function installPanel(node) {
     };
     renderPanel(node);
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => fitNodeHeight(node));
+    // 图片/缩略图异步加载会改变面板内容高度，用 ResizeObserver 持续自适应，避免空白或裁切
+    if (typeof ResizeObserver === "function" && !node.__qqPackageRO) {
+        let raf = 0;
+        node.__qqPackageRO = new ResizeObserver(() => {
+            if (raf) return;
+            raf = requestAnimationFrame(() => { raf = 0; fitNodeHeight(node); });
+        });
+        node.__qqPackageRO.observe(panel);
+    }
 }
 
 // ---------------- automatic next-image scheduling ----------------
@@ -675,9 +697,12 @@ function installAutoQueue() {
             setStatus(node, `已完成 ${info.index}/${info.total} · ${info.current}`, false, 0);
             if (!widget(node, AUTO_WIDGET)?.value || !info.auto) continue;
             if (Number(info.index) >= Number(info.total)) {
+                // 最后一张：明确停止，不回绕到第一张
                 finished = true;
+                setStatus(node, `已到最后一张 ${info.index}/${info.total}，自动下一张停止`, false, 0);
+                continue;
             }
-            active.push({ node, info, next: Number(info.index) >= Number(info.total) ? 1 : Number(info.index) + 1 });
+            active.push({ node, info, next: Number(info.index) + 1 });
         }
         if (finished || !active.length) return;
         const generation = continuationGeneration;
@@ -736,6 +761,8 @@ function disposePanel(node) {
     cancelContinuation();
     node.__qqPackageRemoved = true;
     clearTimeout(node.__qqPackageStatusTimer);
+    node.__qqPackageRO?.disconnect();
+    node.__qqPackageRO = null;
     node.__qqPackagePanel?.remove();
     node.__qqPackageCards?.clear();
 }

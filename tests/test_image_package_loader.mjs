@@ -220,8 +220,9 @@ for (const change of ["pause", "cursor", "dispose", "workflow", "manualQueue", "
     assert(fan2.style.display !== "none" && fan3.style.display !== "none");
     assert(!f.document.head.children[0].textContent.includes("}:hover{"), "CSS must not style global hover");
     const styles = f.document.head.children[0].textContent;
-    assert(styles.includes(".qqpkg-fan-2{z-index:-1;transform:rotate(-6deg)}"), "second image peeks slightly behind");
-    assert(styles.includes(".qqpkg-fan-3{z-index:-2;transform:rotate(-11deg)}"), "third image fans behind");
+    assert(styles.includes(".qqpkg-fan-2{z-index:0;transform:rotate(-6deg)}"), "second image peeks slightly behind");
+    assert(styles.includes(".qqpkg-fan-3{z-index:0;transform:rotate(-11deg)}"), "third image fans behind");
+    assert(styles.includes(".qqpkg-card-preview{position:relative;z-index:1;"), "preview sits above fan layers without negative z-index");
     assert(styles.includes("aspect-ratio:3/4"), "package images crop to 3:4");
     assert(styles.includes("isolation:isolate"), "each package card must isolate its fan layers");
 }
