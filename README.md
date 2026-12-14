@@ -110,6 +110,8 @@
 
 把常用的 LoRA 组合分成若干组，每次只让**选中的那一组**叠加到模型上；只动 MODEL，不碰 CLIP。
 
+![QQ-Lora分组加载：分组标签 + 启用开关，组内多选 LoRA 与权重](docs/images/qq_lora_group_loader.png)
+
 ```
 MODEL ──► QQ-Lora分组加载 ──► MODEL（按当前分组依次叠加）
 ```
@@ -223,6 +225,10 @@ Lora 行的细节：
 ### QQ-多值设置 / QQ-多值输入
 
 `QQ-多值设置` 收集多个动态类型的值，供 KJ 获取节点按名称读取。`QQ-多值输入` 是前端虚拟节点，提供多个控件值的动态输入，不会单独执行。
+
+![QQ-多值设置：多路输入命名打包，Get 节点按名取值](docs/images/qq_multi_set.png)
+
+![QQ-多值输入：一个节点集中控制 UNet / 分辨率 / Lora 分组等下游控件](docs/images/qq_multi_input.png)
 
 ### QQ-潜空间切换 / QQ-长宽交换
 
