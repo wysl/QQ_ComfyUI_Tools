@@ -255,6 +255,15 @@ function createCard(node, source, order) {
         event.stopPropagation();
         browseCard(node, card, event.deltaY > 0 ? 1 : -1);
     }, { passive: false });
+    // Nodes 2.0 下阻止 Vue 节点层劫持卡片交互；右键提供快捷菜单
+    card.addEventListener("pointerdown", (event) => event.stopPropagation());
+    card.addEventListener("click", (event) => event.stopPropagation());
+    card.addEventListener("dblclick", (event) => event.stopPropagation());
+    card.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openCardMenu(node, card, event.clientX, event.clientY);
+    });
     card.addEventListener("mouseleave", () => {
         if (Number(card.__browse || 0) === 0) return;
         card.__browse = 0;
@@ -277,6 +286,43 @@ function countLabel(card) {
 function updateCountBadge(card) {
     const count = card.querySelector(".qqpkg-card-count");
     if (count) count.textContent = countLabel(card);
+}
+
+// 卡片右键快捷菜单：上移 / 下移 / 浏览 / 移除（不依赖 hover 小按钮）
+function openCardMenu(node, card, x, y) {
+    document.querySelector(".qqpkg-menu")?.remove();
+    const menu = document.createElement("div");
+    menu.className = "qqpkg-menu";
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
+    const ref = card.dataset.reference;
+    const move = (delta) => {
+        const state = parseState(node);
+        const i = state.sources.indexOf(ref);
+        const j = i + delta;
+        if (i < 0 || j < 0 || j >= state.sources.length) return;
+        [state.sources[i], state.sources[j]] = [state.sources[j], state.sources[i]];
+        writeState(node, state);
+    };
+    const items = [
+        ["上移", () => move(-1)],
+        ["下移", () => move(1)],
+        ["浏览下一张", () => browseCard(node, card, 1)],
+        ["移除", () => {
+            const state = parseState(node);
+            state.sources = state.sources.filter((v) => v !== ref);
+            writeState(node, state);
+        }],
+    ];
+    for (const [label, fn] of items) {
+        const button = document.createElement("button");
+        button.textContent = label;
+        button.addEventListener("click", (e) => { e.stopPropagation(); menu.remove(); fn(); });
+        menu.append(button);
+    }
+    const close = (e) => { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener("pointerdown", close); } };
+    setTimeout(() => document.addEventListener("pointerdown", close), 0);
+    document.body.append(menu);
 }
 
 // 切牌特效：把当前牌面 clone 一份甩出去，同时换上目标图。
@@ -408,7 +454,10 @@ function installStyles() {
 .qqpkg-card:hover{border-color:var(--p-primary-color,#85a8c4)}
 .qqpkg-card.is-dragging{opacity:.45}
 .qqpkg-card.is-error{border-color:var(--error-color,#9b4d4d)}
-.qqpkg-card[data-kind="archive"]{border-color:var(--success-color,#64806b)}
+.qqpkg-card[data-kind="archive"]{border-color:var(--border-color,#444b50)}
+.qqpkg-menu{position:fixed;z-index:11600;min-width:120px;display:flex;flex-direction:column;padding:4px;border-radius:8px;border:1px solid var(--border-color,#4b545b);background:var(--comfy-menu-bg,#1a1d23);box-shadow:0 4px 16px rgba(0,0,0,.5)}
+.qqpkg-menu button{height:26px;text-align:left;padding:0 10px;border:0;border-radius:5px;background:transparent;color:var(--input-text,#e6e8ee);cursor:pointer;font:12px/1 system-ui,'Microsoft YaHei',sans-serif}
+.qqpkg-menu button:hover{background:var(--p-primary-color,#4f8cff);color:#fff}
 .qqpkg-fan{position:absolute;inset:0;border:1px solid var(--border-color,#5d7862);border-radius:9px;background:linear-gradient(165deg,var(--comfy-menu-secondary-bg,#2c362e) 0%,var(--comfy-input-bg,#202823) 60%,var(--comfy-input-bg,#1a211c) 100%);box-shadow:0 1px 3px rgba(0,0,0,.4);overflow:hidden;transform-origin:50% 100%;pointer-events:none}
 .qqpkg-fan img{width:100%;height:100%;object-fit:cover;display:block}
 .qqpkg-fan-2{z-index:0;transform:rotate(-6deg)}
