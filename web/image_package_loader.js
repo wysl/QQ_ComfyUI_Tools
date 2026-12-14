@@ -250,11 +250,8 @@ function createCard(node, source, order) {
         state.sources.splice(to, 0, state.sources.splice(from, 1)[0]);
         writeState(node, state);
     });
-    card.addEventListener("wheel", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        browseCard(node, card, event.deltaY > 0 ? 1 : -1);
-    }, { passive: false });
+    // Nodes 2.0 下 Vue 画布缩放在捕获阶段截走滚轮，卡片 bubble 监听收不到；
+    // 滚轮翻图改由 window 捕获阶段统一处理（见 installWheelBrowse）。
     // Nodes 2.0 下阻止 Vue 节点层劫持卡片交互；右键提供快捷菜单
     card.addEventListener("pointerdown", (event) => event.stopPropagation());
     card.addEventListener("click", (event) => event.stopPropagation());
@@ -286,6 +283,22 @@ function countLabel(card) {
 function updateCountBadge(card) {
     const count = card.querySelector(".qqpkg-card-count");
     if (count) count.textContent = countLabel(card);
+}
+
+// 滚轮翻图：window 捕获阶段先于 Vue 画布缩放处理，保证 Nodes 2.0 下可用
+function installWheelBrowse() {
+    if (globalThis.__qqPackageWheelBrowse) return;
+    if (typeof globalThis.addEventListener !== "function") return;
+    globalThis.__qqPackageWheelBrowse = true;
+    globalThis.addEventListener("wheel", (event) => {
+        const card = event.target?.closest?.(".qqpkg-card");
+        if (!card) return;
+        const node = card.closest(".qqpkg-panel")?.__node;
+        if (!node) return;
+        event.preventDefault();
+        event.stopPropagation();
+        browseCard(node, card, event.deltaY > 0 ? 1 : -1);
+    }, { capture: true, passive: false });
 }
 
 // 卡片右键快捷菜单：上移 / 下移 / 浏览 / 移除（不依赖 hover 小按钮）
@@ -565,6 +578,7 @@ function installPanel(node) {
     if (!node || node.__qqPackageSetup || typeof node.addDOMWidget !== "function") return;
     node.__qqPackageSetup = true;
     installStyles();
+    installWheelBrowse();
     const stateWidget = widget(node, STATE_WIDGET);
     if (stateWidget) {
         stateWidget.type = "hidden";
